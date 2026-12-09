@@ -40,7 +40,7 @@ jobs:
 
       - uses: ./.github/actions/notify-discord
         with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          webhook: ${{ secrets.JOHAN_ONLY_DISCORD_WEBHOOK }}
           events-file: ${{ steps.poll.outputs.events-file }}
           username: "Odense Teater seat watch"
           titleTemplate: "🎭 2 seats together: {{title}}"
