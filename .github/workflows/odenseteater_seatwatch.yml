@@ -1,0 +1,47 @@
+name: "Odense Teater seat watch"
+
+# Notifies when a showing of https://billet.odenseteater.dk/da/buyingflow/tickets/32778/
+# has 2 free seats next to each other. A showing is reported when it gains such seats; if
+# they are sold again and later reappear, it is reported again.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: odenseteater-seatwatch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FETCHER: tixly-seatwatch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: poll
+        uses: ./.github/actions/poll
+        with:
+          key: odenseteater-seatwatch
+          fetcher: ${{ env.FETCHER }}
+          input: |
+            base_url: "https://billet.odenseteater.dk"
+            productions: [32778]
+            seats: 2
+          watch-added: true
+          # Also report showings that already have seats together on the very first run.
+          first-run: emit
+
+      - uses: ./.github/actions/notify-discord
+        with:
+          webhook: ${{ secrets.JOHAN_ONLY_DISCORD_WEBHOOK }}
+          events-file: ${{ steps.poll.outputs.events-file }}
+          username: "Odense Teater seat watch"
+          titleTemplate: "🎭 2 seats together: {{title}}"
+          descriptionTemplate: "{{data.description}}"

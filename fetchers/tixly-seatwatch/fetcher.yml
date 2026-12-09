@@ -1,0 +1,27 @@
+name: tixly-seatwatch
+description: Lists the showings of productions on a Tixly box office (e.g. billet.odenseteater.dk) and returns one item per showing with at least `seats` free seats next to each other
+run: node main.ts
+inputs:
+  type: object
+  required: [productions]
+  properties:
+    base_url:
+      type: string
+      default: "https://billet.odenseteater.dk"
+      pattern: "^https://[^/]+$"
+    culture:
+      type: string
+      default: da
+      pattern: "^[a-z]{2}$"
+    productions:
+      type: array
+      items: { type: integer, minimum: 1 }
+    seats:
+      type: integer
+      minimum: 1
+      maximum: 20
+      default: 2
+    include_sold_out:
+      type: boolean
+      default: false
+ignore: [free_seats, runs, description]
