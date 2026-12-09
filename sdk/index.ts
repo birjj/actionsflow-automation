@@ -49,12 +49,14 @@ export async function runIfMain<InputType, DataType extends Data>(metaUrl: strin
   }
 }
 
-export interface FetchJsonOptions {
+export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
   headers?: Record<string, string>;
+  method?: string;
+  /** Request body; a URLSearchParams is sent as a form post. */
+  body?: string | URLSearchParams;
 }
-
 class HttpError extends Error {
   fatal: boolean;
   constructor(message: string, fatal: boolean) {
@@ -63,19 +65,21 @@ class HttpError extends Error {
   }
 }
 
-/** GET + parse JSON with a timeout and a couple of retries on network/5xx errors. */
-export async function fetchJson(url: string, opts: FetchJsonOptions = {}): Promise<unknown> {
-  const { retries = 2, timeoutMs = 20_000, headers = {} } = opts;
+/** Fetch with a timeout and a couple of retries on network/5xx errors; returns the body via `read`. */
+async function request<T>(url: string, opts: FetchOptions, defaultAccept: string, read: (res: Response) => Promise<T>): Promise<T> {
+  const { retries = 2, timeoutMs = 20_000, headers = {}, method = 'GET', body } = opts;
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { accept: 'application/json', ...headers },
+        method,
+        body,
+        headers: { accept: defaultAccept, ...headers },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.status >= 500) throw new HttpError(`HTTP ${res.status}`, false);
       if (!res.ok) throw new HttpError(`HTTP ${res.status} for ${url}`, true); // 4xx: retrying won't help
-      return (await res.json());
+      return await read(res);
     } catch (err) {
       lastErr = err;
       if (err instanceof HttpError && err.fatal) break;
@@ -83,4 +87,14 @@ export async function fetchJson(url: string, opts: FetchJsonOptions = {}): Promi
     }
   }
   throw lastErr;
+}
+
+/** GET (or `method`) + parse JSON, with a timeout and retries on network/5xx errors. */
+export async function fetchJson(url: string, opts: FetchOptions = {}): Promise<unknown> {
+  return request(url, opts, 'application/json', (res) => res.json() as Promise<unknown>);
+}
+
+/** GET (or `method`) + read the body as text, with a timeout and retries on network/5xx errors. */
+export async function fetchText(url: string, opts: FetchOptions = {}): Promise<string> {
+  return request(url, opts, '*/*', (res) => res.text());
 }

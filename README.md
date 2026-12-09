@@ -81,7 +81,7 @@ ignore: [fetched_at]          # volatile data paths that never count as changes
 - `id` must be unique and stable. `data` is arbitrary JSON; `watch-changed` paths are relative to it (`status`, `address.city`, `tags.0`).
 - `title`/`url` are for reactions only and are never diffed.
 - **`complete: false`** means "I might have missed items" (a page failed, a pagination cap was hit). Removals are suppressed and unseen items stay in state, so a flaky fetch can't cause a removal storm followed by an "everything is new" storm. Both bundled fetchers use this.
-- Any language works. For TypeScript, `sdk/index.ts` gives typed `Item`/`Snapshot`/`FetcherContext<Input>`, `runIfMain(import.meta.url, collect)` and `fetchJson<T>` (timeout + retries). Declare an input interface matching your `fetcher.yml` schema and write `collect({ input, log }: FetcherContext<MyInput>): Promise<Snapshot>`.
+- Any language works. For TypeScript, `sdk/index.ts` gives typed `Item`/`Snapshot`/`FetcherContext<Input>`, `runIfMain(import.meta.url, collect)`, `fetchJson` and `fetchText` (timeout + retries; `method`/`body` for POSTs). Declare an input interface matching your `fetcher.yml` schema and write `collect({ input, log }: FetcherContext<MyInput>): Promise<Snapshot>`.
 - Relative paths in a fetcher's input (such as `source: sample.json`) resolve against the fetcher's own directory.
 
 ## The `poll` action
@@ -158,9 +158,19 @@ engine/                                  diff.ts (pure core), cli.ts, types.ts, 
 reactions/discord.ts
 sdk/index.ts                             fetcher helpers + types
 tsconfig.json                            type-check only (noEmit, erasableSyntaxOnly)
-fetchers/{adoptable-cats,entity-state}/
+fetchers/sundheddk-doctorwatch/          a doctor's practice on sundhed.dk (open for new patients?)
+fetchers/tixly-seatwatch/                showings on a Tixly box office with N free seats together
 test/                                    unit + end-to-end (real CLI, real fetchers, mock Discord server)
 ```
+
+## Watches in this repo
+
+| Workflow | Schedule | Notifies when |
+|---|---|---|
+| `sundheddk_doctorwatch.yml` | daily 08:00 UTC | the watched practice changes (e.g. opens for patients) |
+| `odenseteater_seatwatch.yml` | every 2 hours | a showing of Odense Teater production 32778 gets 2 free seats next to each other |
+
+`tixly-seatwatch` works for any venue on Tixly: set `base_url`, `productions` (the number in `/buyingflow/tickets/<n>/`) and `seats`. It skips showings marked sold out (`include_sold_out: true` to check them anyway), reads the seat map and taken seats for the rest, and treats seats as neighbours only within the same unbroken seat group of a row, so aisles and odd/even numbering are handled.
 
 ## Ideas for later
 
